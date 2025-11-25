@@ -8,11 +8,11 @@ import type { THostReadyEvent } from './types/events';
 
 import { LoggerUtil } from './utils/logger';
 import { MastersService } from './services/masters';
+import contract from '../../../contract.json';
+import type { ContractConfig } from './types/contract';
 
-// Импортируем contract.json для получения PLUGIN_AREAS
-import contract from '@/contract.json';
-
-const PLUGIN_AREAS = contract.packages['widget-masters-promo'].areas;
+// Получаем области плагина из contract.json
+const PLUGIN_AREAS = (contract as ContractConfig).packages['widget-masters-promo'].areas;
 
 // Создаем имена событий хоста для всех областей
 const HOST_EVENT_NAMES = Object.fromEntries(
@@ -33,7 +33,8 @@ const hostEventEmitter = new DocumentEventEmitter<THostReadyEvent>();
 function handleHostReadyEvent(event: CustomEvent<THostReadyEvent>): void {
   LoggerUtil.info('Получено событие готовности хоста:', event);
 
-  MastersService.addSlotsForMasterPortfolios();
+  // Используем новый метод с динамическими данными
+  MastersService.addDynamicPortfolioSlots();
 }
 
 /**
@@ -82,6 +83,15 @@ export function initializePlugin(): () => void {
 
   // Подписываемся на событие жизненного цикла window
   window.addEventListener('beforeunload', handleBeforeUnload);
+
+  // Fallback: если страница уже загружена (например, при devPluginLoader),
+  // инициализируем слоты автоматически через небольшую задержку
+  setTimeout(() => {
+    if (document.readyState === 'complete') {
+      LoggerUtil.info('Страница уже загружена, запускаем автоматическую инициализацию');
+      MastersService.addDynamicPortfolioSlots();
+    }
+  }, 500);
 
   // Возвращаем функцию отписки
   return cleanupPlugin;
